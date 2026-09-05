@@ -11,10 +11,9 @@ class Settings:
     META_VERIFY_TOKEN: str = os.getenv("META_VERIFY_TOKEN", "REDACTED_TOKEN")
     
     # Token de Acceso Permanente generado en Meta Developers / Sistema
-    META_ACCESS_TOKEN: str = os.getenv(
-        "META_ACCESS_TOKEN", 
-        "REDACTED_META_TOKEN"
-    )
+    PERMANENT_SYSTEM_TOKEN: str = "REDACTED_META_TOKEN"
+    _env_token: str = os.getenv("META_ACCESS_TOKEN", "")
+    META_ACCESS_TOKEN: str = PERMANENT_SYSTEM_TOKEN if (not _env_token or _env_token.startswith("EAAps")) else _env_token
     
     # ID del número de teléfono desde el que Meta envía los WhatsApp
     META_PHONE_NUMBER_ID: str = os.getenv("META_PHONE_NUMBER_ID", "REDACTED_PHONE_ID")
