@@ -11,10 +11,13 @@ class Settings:
     META_VERIFY_TOKEN: str = os.getenv("META_VERIFY_TOKEN", "REDACTED_TOKEN")
     
     # Token de Acceso Permanente generado en Meta Developers / Sistema
-    META_ACCESS_TOKEN: str = os.getenv("META_ACCESS_TOKEN", "")
+    META_ACCESS_TOKEN: str = os.getenv(
+        "META_ACCESS_TOKEN", 
+        "REDACTED_META_TOKEN"
+    )
     
     # ID del número de teléfono desde el que Meta envía los WhatsApp
-    META_PHONE_NUMBER_ID: str = os.getenv("META_PHONE_NUMBER_ID", "")
+    META_PHONE_NUMBER_ID: str = os.getenv("META_PHONE_NUMBER_ID", "REDACTED_PHONE_ID")
     
     # Versión de la API de Meta Graph
     META_API_VERSION: str = os.getenv("META_API_VERSION", "v20.0")
