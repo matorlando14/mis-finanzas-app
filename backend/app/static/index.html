@@ -339,14 +339,34 @@
           categorias: categorias.filter(c => c.activa).map(c => ({ id: c.id, nombre: c.nombre }))
         };
 
+        let apiToken = localStorage.getItem('finanzas_api_token') || '';
+        if (!apiToken) {
+          apiToken = (prompt('Ingresá el API_SECRET_TOKEN configurado en el backend:') || '').trim();
+          if (!apiToken) {
+            alert('Necesitás ingresar el token del backend para procesar transacciones.');
+            return;
+          }
+          localStorage.setItem('finanzas_api_token', apiToken);
+        }
+
         const res = await fetch('/procesar-transaccion', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer token_secreto_temporal_mvp'
+            'Authorization': `Bearer ${apiToken}`
           },
           body: JSON.stringify(payload)
         });
+
+        if (res.status === 401) {
+          localStorage.removeItem('finanzas_api_token');
+          alert('Token inválido. Volvé a intentarlo para ingresar el correcto.');
+          return;
+        }
+        if (!res.ok) {
+          alert(`Error del servidor (${res.status}). Revisá la configuración del backend.`);
+          return;
+        }
 
         const data = await res.json();
         if (data.estado === 'ok' && data.transaccion) {
