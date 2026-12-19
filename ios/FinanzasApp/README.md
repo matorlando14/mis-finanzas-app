@@ -1,43 +1,39 @@
-# 📱 FinanzasApp (iOS 17+ / SwiftUI / SwiftData / Swift Charts)
+# FinanzasApp (iOS)
 
-Aplicación nativa de finanzas personales diseñada bajo los principios de **Offline-First**, **Precisión Decimal Estricta** y **Procesamiento Inteligente con IA**.
+Cliente nativo en SwiftUI, SwiftData y Swift Charts (iOS 17+). Para la arquitectura general y el backend ver el [README principal](../../README.md).
 
----
+## Módulos
 
-## 🏛️ Arquitectura del Proyecto
-
-```plaintext
+```text
 ios/FinanzasApp/
-├── App/
-│   └── FinanzasApp.swift        # Entry point y ModelContainer con auto-seed de categorías
-├── Models/
-│   ├── Enums.swift              # TipoTransaccion, MetodoPago, EstadoRespuestaAPI
-│   ├── CategoriaUsuario.swift   # Modelo SwiftData (@Model) con soporte para baja lógica (activa: Bool)
-│   └── Transaccion.swift        # Modelo SwiftData (@Model) con montos en Decimal y UUID desacoplado
-├── Services/
-│   ├── DTOs.swift               # Estructuras Codable para comunicación HTTP
-│   └── IAService.swift          # Cliente de red asíncrono con autenticación Bearer y manejo de errores
-├── Helpers/
-│   └── Formatters.swift         # Formateo monetario seguro y parseo de fechas
-└── Views/
-    ├── MainTabView.swift        # Contenedor principal con pestañas
-    ├── DashboardView.swift      # Balance, tarjetas de ingresos/gastos, historial e input de IA
-    ├── NuevaTransaccionView.swift# Formulario manual offline con validación y #Predicate de categorías activas
-    ├── GestorCategoriasView.swift# CRUD de categorías con edición inline (@Bindable) y baja lógica
-    ├── EstadisticasView.swift   # Gráfico de Dona con Swift Charts (SectorMark) y sumas deterministas
-    └── ConfiguracionView.swift  # Ajustes de URL del servidor y botón de prueba de conexión
+├── App/          # Entry point y ModelContainer con seed de categorías
+├── Helpers/      # Formateo monetario y fechas
+├── Models/       # Transaccion, CategoriaUsuario, ActivoInversion, TransaccionInversion, Enums
+├── Services/     # IAService, SyncService, InversionesService, SpeechRecognizerManager, DTOs
+├── Views/        # Dashboard, Inversiones, Estadísticas, Categorías, Ajustes y modales de carga
+└── project.yml   # Definición del proyecto para XcodeGen
 ```
 
----
+## Abrir y compilar en Xcode
 
-## 🚀 Cómo abrir y correr la app en Xcode
+Con XcodeGen (recomendado):
 
-1. Abrí **Xcode** en tu Mac.
-2. Seleccioná **"Create New Project"** -> **iOS App** -> Nombre: `FinanzasApp` (usar SwiftUI y SwiftData).
-3. Arrastrá la carpeta de archivos creados dentro de tu proyecto en Xcode.
-4. Para correr en tu **iPhone físico gratis**:
-   - Conectá tu iPhone por cable o en la misma red Wi-Fi.
-   - En Xcode, seleccioná el target `FinanzasApp` -> pestaña **"Signing & Capabilities"**.
-   - En **"Team"**, iniciá sesión con tu **Apple ID gratuito** (*Personal Team*).
-   - Seleccioná tu iPhone en la barra superior de dispositivos y dale a **Run (Cmd + R)**.
-5. En tu iPhone, si es la primera vez, andá a **Ajustes > General > VPN y gestión de dispositivos** y dale a *"Confiar en la app"*.
+```bash
+cd ios/FinanzasApp
+xcodegen generate
+open FinanzasApp.xcodeproj
+```
+
+Para instalar en un iPhone físico con cuenta gratuita de Apple:
+
+1. En **Signing & Capabilities**, elegí tu *Personal Team*.
+2. Seleccioná el iPhone y corré con `Cmd + R`.
+3. La primera vez, habilitá el certificado en **Ajustes > General > VPN y gestión de dispositivos**.
+
+## Configuración en la app
+
+En la pestaña **Ajustes**:
+
+- **URL del Backend**: `http://localhost:8000` en simulador, o la IP local de tu PC (`http://192.168.x.x:8000`) desde un iPhone en la misma red Wi-Fi.
+- **Token Secreto de la API**: el valor de `API_SECRET_TOKEN` configurado en el backend.
+- **Token de Sync WhatsApp (opcional)**: `SYNC_API_TOKEN`. Si queda vacío, la app reutiliza `API_SECRET_TOKEN`.
