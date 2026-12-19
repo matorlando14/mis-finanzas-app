@@ -1,14 +1,37 @@
-name: Compilar App Nativa iOS (.IPA)
+name: CI
 
 on:
   push:
     branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  test-backend:
+    name: Tests Backend (FastAPI)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependencias
+        working-directory: backend
+        run: pip install -r requirements.txt
+
+      - name: Ejecutar tests
+        working-directory: backend
+        run: python -m unittest discover -s tests -v
+
   build-ios:
     name: Compilar IPA de FinanzasApp
     runs-on: macos-15
@@ -22,16 +45,15 @@ jobs:
       - name: Instalar XcodeGen
         run: brew install xcodegen
 
-      - name: Generar Proyecto con XcodeGen
+      - name: Generar proyecto con XcodeGen
+        working-directory: ios/FinanzasApp
         run: |
-          cd ios/FinanzasApp
           xcodegen generate
-          echo "=== Esquemas detectados ==="
           xcodebuild -project FinanzasApp.xcodeproj -list
 
-      - name: Compilar Binario con xcodebuild
+      - name: Compilar binario con xcodebuild
+        working-directory: ios/FinanzasApp
         run: |
-          cd ios/FinanzasApp
           set -o pipefail
           xcodebuild build \
             -project FinanzasApp.xcodeproj \
@@ -44,45 +66,42 @@ jobs:
             CODE_SIGN_STYLE=Manual \
             BUILD_DIR="$(pwd)/build" 2>&1 | tee build.log
 
-      - name: Extraer y Reportar Errores
+      - name: Reportar errores en Summary
         if: failure()
+        working-directory: ios/FinanzasApp
         run: |
-          cd ios/FinanzasApp
-          echo "### ❌ Primeros errores encontrados:" >> $GITHUB_STEP_SUMMARY
-          echo '```text' >> $GITHUB_STEP_SUMMARY
-          grep -C 3 -i "error:" build.log | head -n 40 >> $GITHUB_STEP_SUMMARY || tail -n 40 build.log >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git checkout -B debug-log
-          cp build.log ../../build-error.txt
-          cd ../..
-          git add build-error.txt
-          git commit -m "Auto: Log de error exacto" || true
-          git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git debug-log --force || true
+          echo "### Primeros errores encontrados" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          grep -C 3 -i "error:" build.log | head -n 40 >> "$GITHUB_STEP_SUMMARY" || tail -n 40 build.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir log de compilación
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FinanzasApp-build-log
+          path: ios/FinanzasApp/build.log
+          retention-days: 7
 
       - name: Empaquetar archivo .IPA
         if: success()
+        working-directory: ios/FinanzasApp
         run: |
-          cd ios/FinanzasApp
           APP_PATH=$(find build -name "*.app" -type d | head -n 1)
           if [ -z "$APP_PATH" ]; then
             APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -name "*.app" -type d | head -n 1)
           fi
-          
-          echo "App encontrada en: $APP_PATH"
+
           if [ -z "$APP_PATH" ]; then
-            echo "Error: No se encontró archivo .app"
+            echo "Error: no se encontró archivo .app"
             exit 1
           fi
-          
+
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           zip -r -q FinanzasApp.ipa Payload
-          echo "IPA generado exitosamente!"
 
-      - name: Subir instalador IPA como Artefacto
+      - name: Subir instalador IPA como artefacto
         if: success()
         uses: actions/upload-artifact@v4
         with:
