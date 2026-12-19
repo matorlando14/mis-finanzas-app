@@ -178,7 +178,9 @@ def _procesar_con_reglas_locales(payload: TransaccionRequest) -> RespuestaAPI:
         for cat in payload.categorias:
             nom = cat.nombre.lower()
             for key, kws in keywords_cat.items():
-                if (key in nom or nom in key) and any(kw in texto for kw in kws):
+                if (key in nom or nom in key) and any(
+                    re.search(rf'\b{re.escape(kw)}\b', texto) for kw in kws
+                ):
                     categoria_id = cat.id
                     break
             if categoria_id:

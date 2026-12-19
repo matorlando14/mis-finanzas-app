@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Optional, Dict, Any, List
 from app.core.config import settings
@@ -15,8 +16,7 @@ class SQLiteDatabaseManager:
         return cls._instance
 
     def _init_db(self):
-        db_path = settings.SQLITE_DB_PATH
-        with sqlite3.connect(db_path) as conn:
+        with self.get_connection() as conn:
             cursor = conn.cursor()
             # 1. Tabla de Idempotencia y Logs de Mensajes
             cursor.execute("""
@@ -50,10 +50,14 @@ class SQLiteDatabaseManager:
             """)
             conn.commit()
 
+    @contextmanager
     def get_connection(self):
         conn = sqlite3.connect(settings.SQLITE_DB_PATH)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            yield conn
+        finally:
+            conn.close()
 
 
 class SQLiteMessageLogRepository(BaseMessageLogRepository):
