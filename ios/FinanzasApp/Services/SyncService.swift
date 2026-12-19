@@ -32,12 +32,23 @@ final class SyncService: ObservableObject {
     @Published var feedbackSync: String? = nil
     
     private var baseURL: String {
-        let raw = UserDefaults.standard.string(forKey: "backend_base_url") ?? "http://192.168.1.38:8000"
+        let raw = UserDefaults.standard.string(forKey: "backend_base_url") ?? "http://localhost:8000"
         return raw.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
+    }
+
+    private var authToken: String {
+        let syncToken = UserDefaults.standard.string(forKey: "backend_sync_token") ?? ""
+        if !syncToken.isEmpty {
+            return syncToken
+        }
+        return UserDefaults.standard.string(forKey: "backend_secret_token") ?? ""
     }
     
     func sincronizar(context: ModelContext, categoriasExistentes: [CategoriaUsuario]) async {
         guard !estaSincronizando else { return }
+        guard !authToken.isEmpty else {
+            return
+        }
         estaSincronizando = true
         ultimoError = nil
         
@@ -50,6 +61,7 @@ final class SyncService: ObservableObject {
             var requestGet = URLRequest(url: urlGet)
             requestGet.httpMethod = "GET"
             requestGet.timeoutInterval = 8.0
+            requestGet.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
             
             let (data, response) = try await URLSession.shared.data(for: requestGet)
             guard let httpResp = response as? HTTPURLResponse, (200...299).contains(httpResp.statusCode) else {
@@ -110,18 +122,26 @@ final class SyncService: ObservableObject {
             
             // 3. Confirmar con ACK al backend para marcar sincronizado
             if !idsGuardados.isEmpty {
-                guard let urlConfirm = URL(string: "\(baseURL)/sync-confirm") else { return }
+                guard let urlConfirm = URL(string: "\(baseURL)/sync-confirm") else {
+                    estaSincronizando = false
+                    return
+                }
                 var requestConfirm = URLRequest(url: urlConfirm)
                 requestConfirm.httpMethod = "POST"
                 requestConfirm.addValue("application/json", forHTTPHeaderField: "Content-Type")
+                requestConfirm.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
                 
                 let confirmPayload = SyncConfirmRequestDTO(transaction_ids: idsGuardados)
                 requestConfirm.httpBody = try JSONEncoder().encode(confirmPayload)
                 
-                _ = try await URLSession.shared.data(for: requestConfirm)
+                let (_, confirmResponse) = try await URLSession.shared.data(for: requestConfirm)
+                guard let confirmHTTP = confirmResponse as? HTTPURLResponse, (200...299).contains(confirmHTTP.statusCode) else {
+                    estaSincronizando = false
+                    return
+                }
                 
                 withAnimation {
-                    feedbackSync = "✨ \(idsGuardados.count) gasto\(idsGuardados.count > 1 ? "s" : "") sincronizado\(idsGuardados.count > 1 ? "s" : "") de WhatsApp"
+                    feedbackSync = "\(idsGuardados.count) gasto\(idsGuardados.count > 1 ? "s" : "") sincronizado\(idsGuardados.count > 1 ? "s" : "") de WhatsApp"
                 }
                 
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {

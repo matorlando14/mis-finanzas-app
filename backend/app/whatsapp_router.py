@@ -1,10 +1,12 @@
 import uuid
+import secrets
 import logging
 from datetime import datetime
-from fastapi import APIRouter, Request, BackgroundTasks, Query, HTTPException
+from fastapi import APIRouter, Request, Query, HTTPException, Depends
 from fastapi.responses import PlainTextResponse, JSONResponse
 
 from app.core.config import settings
+from app.core.security import verificar_sync_token
 from app.core.whatsapp_sender import whatsapp_sender
 from app.repositories.sqlite_repo import SQLiteMessageLogRepository, SQLiteTransactionRepository
 from app.schemas import (
@@ -34,17 +36,26 @@ def verify_webhook(
     Meta envía un GET a esta URL con un challenge para verificar la propiedad del servidor.
     Si el token coincide con META_VERIFY_TOKEN, devolvemos el challenge en texto plano.
     """
-    if hub_mode == "subscribe" and hub_verify_token == settings.META_VERIFY_TOKEN:
-        logger.info("✅ Webhook verificado correctamente por Meta.")
+    if not settings.META_VERIFY_TOKEN:
+        logger.error("META_VERIFY_TOKEN no está configurado en el servidor.")
+        raise HTTPException(status_code=503, detail="Webhook no configurado")
+
+    if (
+        hub_mode == "subscribe"
+        and hub_challenge is not None
+        and hub_verify_token is not None
+        and secrets.compare_digest(hub_verify_token, settings.META_VERIFY_TOKEN)
+    ):
+        logger.info("Webhook verificado correctamente por Meta.")
         return PlainTextResponse(content=hub_challenge, status_code=200)
-        
-    logger.warning(f"❌ Intento de verificación fallido. Token recibido: '{hub_verify_token}'")
+
+    logger.warning("Intento de verificación de webhook rechazado.")
     raise HTTPException(status_code=403, detail="Token de verificación inválido")
 
 
 # MARK: - 2. Recepción de Mensajes de WhatsApp (POST)
 @router.post("/webhook")
-async def receive_webhook(request: Request, background_tasks: BackgroundTasks):
+async def receive_webhook(request: Request):
     """
     Punto de entrada de mensajes de Meta. Responde 200 OK de inmediato
     y delega el procesamiento inteligente a segundo plano.
@@ -197,7 +208,11 @@ async def procesar_mensaje_whatsapp_background(message_id: str, sender_id: str, 
 
 # MARK: - 4. Endpoints de Sincronización para iOS (Patrón ACK)
 
-@router.get("/sync-transacciones", response_model=SyncGetResponse)
+@router.get(
+    "/sync-transacciones",
+    response_model=SyncGetResponse,
+    dependencies=[Depends(verificar_sync_token)]
+)
 def obtener_transacciones_pendientes():
     """
     El iPhone llama a este endpoint al abrir la app o hacer pull-to-refresh.
@@ -227,7 +242,10 @@ def obtener_transacciones_pendientes():
     )
 
 
-@router.post("/sync-confirm")
+@router.post(
+    "/sync-confirm",
+    dependencies=[Depends(verificar_sync_token)]
+)
 def confirmar_sincronizacion(request: SyncConfirmRequest):
     """
     El iPhone confirma que ya guardó físicamente en SwiftData las transacciones indicadas.

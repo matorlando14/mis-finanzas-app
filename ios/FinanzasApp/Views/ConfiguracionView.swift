@@ -5,7 +5,8 @@ struct ConfiguracionView: View {
     @Environment(\.modelContext) private var modelContext
     
     @AppStorage("backend_base_url") private var backendURL: String = "http://localhost:8000"
-    @AppStorage("backend_secret_token") private var secretToken: String = "token_secreto_temporal_mvp"
+    @AppStorage("backend_secret_token") private var secretToken: String = ""
+    @AppStorage("backend_sync_token") private var syncToken: String = ""
     
     @State private var estadoConexion: String = "Sin probar"
     @State private var probandoConexion: Bool = false
@@ -29,7 +30,14 @@ struct ConfiguracionView: View {
                         Text("Token Secreto de la API")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        SecureField("Token", text: $secretToken)
+                        SecureField("API_SECRET_TOKEN", text: $secretToken)
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Token de Sync WhatsApp (opcional)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        SecureField("Si queda vacío usa el token de la API", text: $syncToken)
                     }
                     
                     Button(action: probarConexionBackend) {
@@ -81,8 +89,9 @@ struct ConfiguracionView: View {
         estadoConexion = "Conectando..."
         colorEstado = .orange
         
+        let cleanURL = backendURL.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         Task {
-            guard let url = URL(string: "\(backendURL)/health") else {
+            guard let url = URL(string: "\(cleanURL)/health") else {
                 await MainActor.run {
                     probandoConexion = false
                     estadoConexion = "URL Inválida"

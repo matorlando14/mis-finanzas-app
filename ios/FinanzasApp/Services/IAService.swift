@@ -29,7 +29,8 @@ final class IAService {
     // Configuración por defecto (modificable desde Ajustes)
     var baseURL: String {
         get {
-            UserDefaults.standard.string(forKey: "backend_base_url") ?? "http://localhost:8000"
+            let raw = UserDefaults.standard.string(forKey: "backend_base_url") ?? "http://localhost:8000"
+            return raw.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
         }
         set {
             UserDefaults.standard.set(newValue, forKey: "backend_base_url")
@@ -38,7 +39,7 @@ final class IAService {
     
     var secretToken: String {
         get {
-            UserDefaults.standard.string(forKey: "backend_secret_token") ?? "token_secreto_temporal_mvp"
+            UserDefaults.standard.string(forKey: "backend_secret_token") ?? ""
         }
         set {
             UserDefaults.standard.set(newValue, forKey: "backend_secret_token")

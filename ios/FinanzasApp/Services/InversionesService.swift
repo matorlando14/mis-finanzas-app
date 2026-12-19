@@ -15,7 +15,8 @@ final class InversionesService {
     private init() {}
     
     private var baseURL: String {
-        UserDefaults.standard.string(forKey: "backend_base_url") ?? "http://192.168.1.38:8000"
+        let raw = UserDefaults.standard.string(forKey: "backend_base_url") ?? "http://localhost:8000"
+        return raw.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
     }
     
     /// Obtiene las cotizaciones en tiempo real para una lista de tickers (ej: ["AAPL", "TSLA"])
