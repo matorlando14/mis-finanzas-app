@@ -14,7 +14,11 @@ App personal de finanzas para iOS (SwiftUI + SwiftData) con backend opcional en 
 
 ## Capturas
 
-*Pendiente: agregar capturas de pantalla desde el iPhone en `docs/screenshots/`.*
+| Dashboard + IA | Inversiones USD | Estadísticas |
+| :---: | :---: | :---: |
+| ![Dashboard](docs/screenshots/01-dashboard.png) | ![Inversiones](docs/screenshots/02-inversiones.png) | ![Estadísticas](docs/screenshots/03-estadisticas.png) |
+
+*Mockups de alta fidelidad generados a partir de las vistas SwiftUI con datos de demostración.*
 
 ## Arquitectura
 
